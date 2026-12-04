@@ -229,7 +229,8 @@ public partial class ReportWizard
                 .WithColor(GetColorForAction(actionTaken))
                 .AddField("Reported User", reportedDisplay, inline: true)
                 .AddField("Reporter User", reporterDisplay, inline: true)
-                .AddField("Report Reason", string.IsNullOrWhiteSpace(report.ReportReason) ? "-" : report.ReportReason)
+                .AddField("Report Reason", string.IsNullOrWhiteSpace(report.ReportReason) ? "-" :
+                    report.ReportReason.Length > 1020 ? report.ReportReason.Substring(0, 1020) + "..." : report.ReportReason)
                 .AddField("Action Taken", $"{actionTaken} (ForceBan: {bannedContent})")
                 .AddField("Moderator", $"<@{Context.User.Id}>")
                 .WithCurrentTimestamp();

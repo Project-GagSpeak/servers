@@ -124,7 +124,11 @@ public partial class ReportWizard : InteractionModuleBase
 
         // Get the report details and render the report.
         using var db = await GetDbContext().ConfigureAwait(false);
-        var reportData = await GetProfileReport(db, reportId).ConfigureAwait(false);
+        if (await GetProfileReport(db, reportId).ConfigureAwait(false) is not { } reportData)
+        {
+            await ResolveReportInteraction("Report no longer exists.").ConfigureAwait(false);
+            return;
+        }
 
         var eb = new EmbedBuilder();
         var cb = new ComponentBuilder();
@@ -176,7 +180,8 @@ public partial class ReportWizard : InteractionModuleBase
 
             eb.AddField("Reported User", reportedDisplay, inline: true);
             eb.AddField("Reporter User", reporterDisplay, inline: true);
-            eb.AddField("Report Reason", string.IsNullOrWhiteSpace(data.Report.ReportReason) ? "-" : data.Report.ReportReason);
+            eb.AddField("Report Reason", string.IsNullOrWhiteSpace(data.Report.ReportReason) ? "-" :
+                data.Report.ReportReason.Length > 1020 ? data.Report.ReportReason.Substring(0, 1020) + "..." : data.Report.ReportReason);
         }
         // Handle comparisons with any snapshot -vs- live data if possible.
         else
@@ -298,10 +303,10 @@ public partial class ReportWizard : InteractionModuleBase
                 await ProcessStrikeProfileViewingAsync(reportId, false).ConfigureAwait(false);
                 break;
             case "strike-editing":
-                await ProcessStrikeProfileEditingAsync(reportId, true).ConfigureAwait(false);
+                await ProcessStrikeProfileEditingAsync(reportId, false).ConfigureAwait(false);
                 break;
             case "ban-viewing":
-                await ProcessStrikeProfileEditingAsync(reportId, false).ConfigureAwait(false);
+                await ProcessStrikeProfileViewingAsync(reportId, true).ConfigureAwait(false);
                 break;
             case "ban-editing":
                 await ProcessStrikeProfileEditingAsync(reportId, true).ConfigureAwait(false);
@@ -350,7 +355,7 @@ public partial class ReportWizard : InteractionModuleBase
             profile.FlaggedForReport = false;
 
         // Strike the accounts reputation for profile viewing.
-        var reputation = await LoadTargetReputationAsync(db, report.ReportingUserUID).ConfigureAwait(false);
+        var reputation = await LoadTargetReputationAsync(db, report.ReportedUserUID).ConfigureAwait(false);
         if (immidiateBan)
             ApplyImmediateBan(reputation, StrikeKind.ProfileViewing);
         else
@@ -408,14 +413,14 @@ public partial class ReportWizard : InteractionModuleBase
                 var newJson = ProfilesJsonEx.WriteToJson(data);
                 profile.Description = newJson;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await ResolveReportInteraction("Failed to parse profile JSON. Cannot clear description.").ConfigureAwait(false);
+                _logger.LogWarning(ex, "Failed to parse profile JSON for {uid}. Cannot clear description.", report.ReportedUserUID);
             }
         }
 
         // Cleanse the report and take action against it.
-        var reputation = await LoadTargetReputationAsync(db, report.ReportingUserUID).ConfigureAwait(false);
+        var reputation = await LoadTargetReputationAsync(db, report.ReportedUserUID).ConfigureAwait(false);
         if (immidiateBan)
             ApplyImmediateBan(reputation, StrikeKind.ProfileEditing);
         else
@@ -445,7 +450,7 @@ public partial class ReportWizard : InteractionModuleBase
             await _hubContext.Clients.User(report.ReportedUserUID).SendAsync(nameof(IGagspeakHub.Callback_ReputationInfo),
                 ToApi(reputation), "After reviewing a profile report against you, CK decided to strike your account " +
                 "Profile Editing Access. Gaining 3 strikes revokes your ability to edit profiles permanently, and 5 total strikes result " +
-                "in an Account Ban. Please DM an assistant with any questions.", ServerState.ForcedReconnect).ConfigureAwait(false);
+                "in an Account Ban. Please DM an assistant with any questions.").ConfigureAwait(false);
         }
 
         await ResolveReportInteraction($"Profile editing banned for `{report.ReportedUserUID}`.").ConfigureAwait(false);
@@ -470,7 +475,7 @@ public partial class ReportWizard : InteractionModuleBase
         await _hubContext.Clients.User(report.ReportingUserUID).SendAsync(nameof(IGagspeakHub.Callback_ReputationInfo),
                 ToApi(reporterRep), $"After review, CK decided your report on {report.ReportedUserUID} was falsely made. " +
             $"As a result a FalseReportStrike has been placed on you. This does not count towards your ReputationStrikes. " +
-            $"DM an assistant if you wish to know why.", ServerState.ForcedReconnect).ConfigureAwait(false);
+            $"DM an assistant if you wish to know why.").ConfigureAwait(false);
 
         await ResolveReportInteraction($"Reporter `{report.ReportingUserUID}` flagged for false report.").ConfigureAwait(false);
     }

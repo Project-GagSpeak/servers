@@ -39,7 +39,7 @@ public partial class ReportWizard : InteractionModuleBase
                 .WithPlaceholder("Select a chat report");
 
             foreach (var report in reports.Take(25))
-                select.AddOption(label: report.ReportedUserUID, value: $"{report.ReportID}", description: $"Reported by {report.ReportedUserUID}");
+                select.AddOption(label: report.ReportedUserUID, value: $"{report.ReportID}", description: $"Reported by {report.ReporterUID}");
 
             cb.WithSelectMenu(select);
         }
@@ -237,7 +237,7 @@ public partial class ReportWizard : InteractionModuleBase
                 break;
 
             case "flag-reporter":
-                var reporterRep = await LoadTargetReputationAsync(db, report.ReportedUserUID).ConfigureAwait(false);
+                var reporterRep = await LoadTargetReputationAsync(db, report.ReporterUID).ConfigureAwait(false);
                 await StrikeReputation(reporterRep, StrikeKind.FalseReport).ConfigureAwait(false);
                 await LogChatReportResolutionAsync(report, StrikeKind.FalseReport, false).ConfigureAwait(false);
                 db.ChatReports.Remove(report);
@@ -248,7 +248,7 @@ public partial class ReportWizard : InteractionModuleBase
                     $"As a result a FalseReportStrike has been placed on you. This does not count towards your ReputationStrikes. " +
                     $"DM an assistant if you wish to know why.", ServerState.ForcedReconnect).ConfigureAwait(false);
 
-                await ResolveReportInteraction($"Reporter `{report.ReportedUserUID}` flagged for false report.").ConfigureAwait(false);
+                await ResolveReportInteraction($"Reporter `{report.ReporterUID}` flagged for false report.").ConfigureAwait(false);
                 break;
             default:
                 await RespondAsync("Unknown action.", ephemeral: true).ConfigureAwait(false);
