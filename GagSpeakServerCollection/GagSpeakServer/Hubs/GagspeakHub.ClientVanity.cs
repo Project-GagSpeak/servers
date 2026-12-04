@@ -332,6 +332,7 @@ public partial class GagspeakHub
         {
             ReportTime = DateTime.UtcNow,
             SnapshotIcon = profile.Base64ProfilePic,
+            SnapshotBg = string.Empty,
             SnapshotJson = profile.Description,
 
             ReportingUserUID = UserUID,
